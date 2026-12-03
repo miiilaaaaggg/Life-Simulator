@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Life Simulator</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0d1117; --bg2: #161b22; --border: rgba(255,255,255,0.1);
+    --text: #e6edf3; --muted: #8b949e; --accent: #f39c12;
+    --danger: #e74c3c; --success: #2ecc71; --info: #3498db; --gold: #f1c40f; --purple: #9b59b6;
+  }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(ellipse at top, #1a1f2e 0%, #0d1117 60%);
+    min-height: 100vh; color: var(--text); display: flex;
+    justify-content: center; padding: 16px; line-height: 1.5;
+  }
+  .app {
+    width: 100%; max-width: 720px;
+    background: rgba(22,27,34,0.9); backdrop-filter: blur(20px);
+    border: 1px solid var(--border); border-radius: 20px;
+    padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    align-self: flex-start; position: relative; overflow: hidden;
+  }
+  .app::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, #f39c12, #e74c3c, #9b59b6, #3498db);
+    animation: shimmer 3s linear infinite; background-size: 200% 100%;
+  }
+  @keyframes shimmer { 0% { background-position: 0% 0; } 100% { background-position: 200% 0; } }
+  h1 {
+    text-align: center; font-size: 1.7rem;
+    background: linear-gradient(90deg, #f39c12, #e74c3c, #9b59b6);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; margin-bottom: 4px; font-weight: 800;
+  }
+  .subtitle { text-align: center; color: var(--muted); font-size: 0.82rem; margin-bottom: 20px; }
+  .screen { display: none; animation: fadeIn 0.35s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  button { font-family: inherit; cursor: pointer; border: none; border-radius: 12px; transition: all 0.2s ease; -webkit-tap-highlight-color: transparent; }
+  .btn-primary {
+    width: 100%; padding: 15px; font-size: 1rem; font-weight: 700; color: #fff;
+    background: linear-gradient(135deg, #e74c3c, #c0392b);
+    box-shadow: 0 6px 20px rgba(231,76,60,0.35); margin-top: 8px;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(231,76,60,0.55); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary.blue { background: linear-gradient(135deg, #3498db, #2471a3); box-shadow: 0 6px 20px rgba(52,152,219,0.35); }
+  .btn-choice {
+    width: 100%; padding: 13px 16px; font-size: 0.92rem; text-align: left;
+    color: var(--text); background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border); margin-bottom: 8px; font-weight: 500;
+  }
+  .btn-choice:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.25); transform: translateX(3px); }
+  .btn-mini { padding: 6px 12px; font-size: 0.78rem; color: var(--text); background: rgba(255,255,255,0.08); border: 1px solid var(--border); border-radius: 8px; margin: 2px; }
+  .btn-mini:hover { background: rgba(255,255,255,0.15); }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .stat-card { background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .stat-label { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .stat-value { font-size: 1rem; font-weight: 700; }
+  .bar { height: 5px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; margin-top: 5px; }
+  .bar-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+  .bar-health { background: linear-gradient(90deg, #e74c3c, #2ecc71); }
+  .bar-happy  { background: linear-gradient(90deg, #f39c12, #f1c40f); }
+  .year-badge { display: inline-block; background: var(--accent); color: #000; font-weight: 800; font-size: 0.75rem; padding: 3px 12px; border-radius: 12px; margin-bottom: 10px; }
+  .disease-panel { background: rgba(231,76,60,0.08); border: 1px solid rgba(231,76,60,0.3); border-radius: 12px; padding: 12px; margin-bottom: 14px; grid-column: 1/-1; }
+  .disease-panel-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--danger); font-weight: 700; margin-bottom: 8px; }
+  .disease-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.85rem; gap: 8px; flex-wrap: wrap; }
+  .disease-item:last-child { border-bottom: none; }
+  .disease-name { font-weight: 600; }
+  .disease-chronic { font-size: 0.65rem; color: var(--purple); background: rgba(155,89,182,0.15); padding: 1px 7px; border-radius: 8px; margin-left: 6px; }
+  .disease-cure-btn { padding: 4px 10px; font-size: 0.72rem; background: rgba(46,204,113,0.15); color: var(--success); border: 1px solid rgba(46,204,113,0.4); border-radius: 8px; font-weight: 600; }
+  .disease-cure-btn:hover { background: rgba(46,204,113,0.25); }
+  .disease-cure-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .log { background: rgba(0,0,0,0.3); border-radius: 12px; padding: 12px; max-height: 200px; overflow-y: auto; margin-bottom: 14px; font-size: 0.86rem; line-height: 1.6; border: 1px solid rgba(255,255,255,0.05); }
+  .log::-webkit-scrollbar { width: 6px; }
+  .log::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+  .log-entry { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.04); animation: slideIn 0.3s ease; }
+  .log-entry:last-child { border-bottom: none; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+  .log-good { color: var(--success); } .log-bad { color: var(--danger); } .log-neutral { color: #bbb; } .log-info { color: var(--info); } .log-gold { color: var(--gold); }
+  .birth-card { background: rgba(255,255,255,0.05); border-radius: 14px; padding: 18px; margin-bottom: 14px; border-left: 4px solid var(--accent); }
+  .birth-card .name { font-size: 1.3rem; font-weight: 800; color: var(--gold); margin-bottom: 8px; }
+  .birth-card .detail { color: #bbb; font-size: 0.9rem; margin: 3px 0; }
+  .trait-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+  .chip { background: rgba(255,255,255,0.08); padding: 4px 11px; border-radius: 16px; font-size: 0.76rem; color: #ddd; }
+  .death-header { text-align: center; padding: 16px 0; }
+  .death-header .skull { font-size: 3.5rem; }
+  .death-header h2 { font-size: 1.3rem; margin: 8px 0; color: var(--danger); }
+  .score-box { text-align: center; background: rgba(241,196,15,0.08); border: 1px solid rgba(241,196,15,0.3); border-radius: 14px; padding: 16px; margin: 14px 0; }
+  .score-box .score-num { font-size: 2rem; font-weight: 800; color: var(--gold); }
+  .epitaph { text-align: center; font-style: italic; color: #aaa; padding: 12px; margin-bottom: 14px; }
+  .result-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.88rem; }
+  .result-row span:first-child { color: var(--muted); } .result-row span:last-child { font-weight: 600; }
+  .guide-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: rgba(255,255,255,0.04); border-radius: 8px; margin-bottom: 6px; font-size: 0.82rem; gap: 8px; flex-wrap: wrap; }
+  .guide-item .gname { font-weight: 600; }
+  .guide-item .gprice { color: var(--gold); font-weight: 700; }
+  .tag { font-size: 0.62rem; padding: 1px 7px; border-radius: 8px; font-weight: 700; }
+  .tag-std { background: rgba(231,76,60,0.2); color: var(--danger); }
+  .tag-chronic { background: rgba(155,89,182,0.2); color: var(--purple); }
+  .tag-fatal { background: rgba(0,0,0,0.4); color: #fff; }
+  .footer-note { text-align: center; color: #555; font-size: 0.72rem; margin-top: 16px; }
+  .section-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 700; margin: 14px 0 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🎮 Life Simulator</h1>
+  <p class="subtitle">Симулятор жизни с болезнями, лечением и наследственностью</p>
+
+  <div id="screen-start" class="screen active">
+    <button class="btn-primary" onclick="startGame()">🎲 Родиться заново</button>
+    <button class="btn-primary blue" onclick="showGuide()" style="margin-top:10px;">📖 Справочник болезней</button>
+    <p class="footer-note">Каждая жизнь уникальна: страна, семья, генетика, болезни — всё случайно</p>
+  </div>
+
+  <div id="screen-birth" class="screen">
+    <div class="birth-card" id="birth-info"></div>
+    <button class="btn-primary" onclick="beginLife()">👶 Начать жизнь</button>
+  </div>
+
+  <div id="screen-life" class="screen">
+    <div id="life-stats"></div>
+    <div class="log" id="life-log"></div>
+    <div id="choices"></div>
+  </div>
+
+  <div id="screen-death" class="screen">
+    <div class="death-header"><div class="skull">💀</div><h2 id="death-title"></h2></div>
+    <div id="death-results"></div>
+    <div class="score-box"><div style="font-size:0.75rem;color:#888;text-transform:uppercase;">Итоговый счёт</div><div class="score-num" id="death-score">0</div></div>
+    <div class="epitaph" id="death-epitaph"></div>
+    <button class="btn-primary" onclick="startGame()">🔄 Прожить ещё одну жизнь</button>
+    <button class="btn-primary blue" onclick="showGuide()" style="margin-top:8px;">📖 Справочник болезней</button>
+  </div>
+
+  <div id="screen-guide" class="screen">
+    <button class="btn-primary" onclick="backFromGuide()" style="margin-bottom:14px;">← Назад</button>
+    <div id="guide-content"></div>
+  </div>
+</div>
+
+<script>
+/* ================== ДАННЫЕ ================== */
+const COUNTRIES = [
+  { name: "Россия", emoji: "🇷🇺" }, { name: "США", emoji: "🇺🇸" }, { name: "Индия", emoji: "🇮🇳" },
+  { name: "Бразилия", emoji: "🇧🇷" }, { name: "Германия", emoji: "🇩🇪" }, { name: "Китай", emoji: "🇨🇳" },
+  { name: "Нигерия", emoji: "🇳🇬" }, { name: "Япония", emoji: "🇯🇵" }, { name: "Мексика", emoji: "🇲🇽" },
+  { name: "Египет", emoji: "🇪🇬" }, { name: "Франция", emoji: "🇫🇷" }, { name: "Индонезия", emoji: "🇮🇩" },
+  { name: "Великобритания", emoji: "🇬🇧" }, { name: "Пакистан", emoji: "🇵🇰" }, { name: "Австралия", emoji: "🇦🇺" },
+  { name: "Казахстан", emoji: "🇰🇿" }, { name: "Канада", emoji: "🇨🇦" }, { name: "Южная Корея", emoji: "🇰🇷" },
+];
+const NAMES_M = ["Александр","Дмитрий","Иван","Максим","Сергей","Джон","Майкл","Радж","Ли","Карлос","Кенджи","Ахмед","Лукас","Омар"];
+const NAMES_F = ["Анна","Мария","Елена","Ольга","Сара","Эмма","Прия","Юки","София","Изабель","Аиша","Лейла","Ханна","Камила"];
+const FAMILY_TYPES = [
+  { name: "бедная", weight: 18, money: [0, 100] }, { name: "рабочая", weight: 30, money: [100, 500] },
+  { name: "средний класс", weight: 35, money: [500, 3000] }, { name: "зажиточная", weight: 13, money: [3000, 15000] },
+  { name: "богатая", weight: 4, money: [15000, 100000] },
+];
+const JOBS_HIGH = ["Инженер","Врач","Учитель","Программист","Юрист","Менеджер","Дизайнер","Учёный"];
+const JOBS_LOW  = ["Продавец","Курьер","Строитель","Водитель","Официант","Грузчик","Уборщик","Повар"];
+const SALARY = { "Инженер": [1000,3000], "Врач": [1200,3500], "Учитель": [600,1500], "Программист": [1500,5000], "Юрист": [1200,4000], "Менеджер": [800,2500], "Дизайнер": [800,2500], "Учёный": [1000,3000], "Продавец": [300,800], "Курьер": [200,600], "Строитель": [400,1000], "Водитель": [400,900], "Официант": [250,700], "Грузчик": [200,500], "Уборщик": [150,400], "Повар": [350,900] };
+
+const DISEASES = {
+  cold: { name: "Простуда", icon: "🤧", hp: 1, cure: 50, ageMin: 0, ageMax: 100, weight: 20, happiness: -3, chronic: false, fatal: 0, std: false, desc: "Лёгкое респираторное заболевание." },
+  flu: { name: "Грипп", icon: "🌡️", hp: 2, cure: 100, ageMin: 0, ageMax: 100, weight: 12, happiness: -5, chronic: false, fatal: 1, std: false, desc: "Вирусная инфекция." },
+  foodPoison: { name: "Пищевое отравление", icon: "🤢", hp: 1, cure: 80, ageMin: 2, ageMax: 100, weight: 8, happiness: -4, chronic: false, fatal: 0, std: false, desc: "Отравление некачественной едой." },
+  angina: { name: "Ангина", icon: "😷", hp: 2, cure: 150, ageMin: 3, ageMax: 100, weight: 8, happiness: -5, chronic: false, fatal: 1, std: false, desc: "Бактериальная инфекция горла." },
+  pneumonia: { name: "Пневмония", icon: "🫁", hp: 4, cure: 800, ageMin: 0, ageMax: 100, weight: 4, happiness: -10, chronic: false, fatal: 8, std: false, desc: "Воспаление лёгких." },
+  fracture: { name: "Перелом ноги", icon: "🦴", hp: 3, cure: 600, ageMin: 5, ageMax: 100, weight: 5, happiness: -8, chronic: false, fatal: 0, std: false, desc: "Травма, требующая гипса." },
+  gastritis: { name: "Гастрит", icon: "🩹", hp: 2, cure: 400, ageMin: 15, ageMax: 100, weight: 5, happiness: -4, chronic: false, fatal: 0, std: false, desc: "Воспаление желудка." },
+  appendicitis: { name: "Аппендицит", icon: "🏥", hp: 4, cure: 1200, ageMin: 5, ageMax: 40, weight: 2, happiness: -10, chronic: false, fatal: 15, std: false, desc: "Требует срочной операции." },
+  chlamydia: { name: "Хламидиоз", icon: "🦠", hp: 1, cure: 300, ageMin: 16, ageMax: 80, weight: 4, happiness: -6, chronic: false, fatal: 0, std: true, desc: "Бактериальная ЗППП." },
+  gonorrhea: { name: "Гонорея", icon: "🦠", hp: 2, cure: 400, ageMin: 16, ageMax: 80, weight: 3, happiness: -8, chronic: false, fatal: 1, std: true, desc: "Бактериальная ЗППП." },
+  syphilis: { name: "Сифилис", icon: "☠️", hp: 3, cure: 1500, ageMin: 16, ageMax: 80, weight: 2, happiness: -12, chronic: true, fatal: 10, std: true, desc: "Опасная бактериальная инфекция.", chronicText: "Сифилис перешёл в хроническую стадию." },
+  hepatitis: { name: "Гепатит B", icon: "🧬", hp: 3, cure: 4000, ageMin: 12, ageMax: 90, weight: 2, happiness: -10, chronic: true, fatal: 8, std: true, desc: "Вирусное заболевание печени.", chronicText: "Гепатит B принял хроническую форму." },
+  hiv: { name: "ВИЧ", icon: "🎗️", hp: 2, cure: 8000, ageMin: 16, ageMax: 80, weight: 1, happiness: -20, chronic: true, fatal: 5, std: true, desc: "Вирус иммунодефицита.", chronicText: "ВИЧ прогрессирует." },
+  aids: { name: "СПИД", icon: "💀", hp: 5, cure: 20000, ageMin: 16, ageMax: 80, weight: 0, happiness: -30, chronic: true, fatal: 40, std: true, desc: "Финальная стадия ВИЧ.", chronicText: "СПИД разрушает иммунную систему." },
+  heartAttack: { name: "Инфаркт", icon: "❤️‍🩹", hp: 5, cure: 5000, ageMin: 40, ageMax: 100, weight: 3, happiness: -15, chronic: false, fatal: 25, std: false, desc: "Острая сердечная недостаточность." },
+  stroke: { name: "Инсульт", icon: "🧠", hp: 5, cure: 6000, ageMin: 45, ageMax: 100, weight: 2, happiness: -15, chronic: false, fatal: 30, std: false, desc: "Нарушение мозгового кровообращения." },
+  cancer: { name: "Онкология", icon: "🎗️", hp: 6, cure: 15000, ageMin: 10, ageMax: 100, weight: 1, happiness: -25, chronic: true, fatal: 25, std: false, desc: "Злокачественная опухоль.", chronicText: "Онкология прогрессирует." },
+  diabetes: { name: "Диабет", icon: "🍬", hp: 2, cure: 3000, ageMin: 10, ageMax: 100, weight: 3, happiness: -8, chronic: true, fatal: 3, std: false, desc: "Нарушение обмена глюкозы.", chronicText: "Диабет требует контроля." },
+  covid: { name: "COVID-19", icon: "🦠", hp: 3, cure: 300, ageMin: 0, ageMax: 100, weight: 4, happiness: -8, chronic: false, fatal: 5, std: false, desc: "Коронавирусная инфекция." },
+  arthritis: { name: "Артрит", icon: "🦵", hp: 1, cure: 800, ageMin: 55, ageMax: 100, weight: 6, happiness: -4, chronic: true, fatal: 0, std: false, desc: "Воспаление суставов.", chronicText: "Артрит обостряется." },
+  dementia: { name: "Деменция", icon: "🧓", hp: 2, cure: 2500, ageMin: 65, ageMax: 100, weight: 4, happiness: -10, chronic: true, fatal: 5, std: false, desc: "Старческое слабоумие.", chronicText: "Деменция прогрессирует." },
+  cataract: { name: "Катаракта", icon: "👁️", hp: 1, cure: 1500, ageMin: 60, ageMax: 100, weight: 5, happiness: -3, chronic: false, fatal: 0, std: false, desc: "Помутнение хрусталика." },
+};
+
+let player = null, logEntries = [], lastScreenBeforeGuide = 'screen-start';
+const rnd = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const chance = (percent) => Math.random() * 100 < percent;
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+function weightedPick(items, weightKey) {
+  const total = items.reduce((s, i) => s + i[weightKey], 0);
+  let r = Math.random() * total;
+  for (const item of items) { r -= item[weightKey]; if (r <= 0) return item; }
+  return items[items.length - 1];
+}
+function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+
+function generatePerson() {
+  const country = pick(COUNTRIES), family = weightedPick(FAMILY_TYPES, 'weight');
+  const gender = chance(50) ? "мужской" : "женский";
+  const name = gender === "мужской" ? pick(NAMES_M) : pick(NAMES_F);
+  const maxHealth = rnd(3, 10);
+  return { name, gender, country, family, intellect: rnd(1, 10), strength: rnd(1, 10), charisma: rnd(1, 10), maxHealth, health: maxHealth, luck: rnd(1, 10), money: rnd(family.money[0], family.money[1]), happiness: 50, age: 0, alive: true, education: "нет", job: "нет", hasFamily: false, children: 0, diseases: [], vaccinated: { hepatitis: false, hiv: false }, jobChoiceMade: false };
+}
+
+function startGame() { player = generatePerson(); logEntries = []; showBirthScreen(); showScreen('screen-birth'); }
+function showBirthScreen() {
+  const p = player;
+  document.getElementById('birth-info').innerHTML = `<div class="name">${p.country.emoji} ${p.name}</div><div class="detail">Пол: ${p.gender}</div><div class="detail">Страна: <b>${p.country.name}</b></div><div class="detail">Семья: <b>${p.family.name}</b> (${p.money}$)</div><div class="trait-chips"><span class="chip">🧠 ${p.intellect}/10</span><span class="chip">💪 ${p.strength}/10</span><span class="chip">💬 ${p.charisma}/10</span><span class="chip">❤️ ${p.maxHealth}/10</span><span class="chip">🍀 ${p.luck}/10</span></div>`;
+}
+function beginLife() { showScreen('screen-life'); addLog("✨ Рождение", `Вы родились в ${player.country.name} (${player.family.name} семья).`, 'info'); renderLifeScreen(); }
+function addLog(title, text, type = 'neutral') { logEntries.push({ text: `<b>${title}:</b> ${text}`, type }); }
+
+function renderLifeScreen() {
+  const p = player;
+  let diseaseHtml = '';
+  if (p.diseases.length > 0) {
+    diseaseHtml = `<div class="disease-panel"><div class="disease-panel-title">🦠 Болезни (${p.diseases.length})</div>${p.diseases.map((d, idx) => { const def = DISEASES[d.id]; const can = p.money >= def.cure; return `<div class="disease-item"><div><span class="disease-name">${def.icon} ${def.name}</span>${def.chronic ? '<span class="disease-chronic">хрон.</span>' : ''}${def.std ? '<span class="disease-chronic" style="color:#e74c3c;">ЗППП</span>' : ''}</div><button class="disease-cure-btn" onclick="cureOne(${idx})" ${!can ? 'disabled' : ''}>💊 ${def.cure}$</button></div>`; }).join('')}</div>`;
+  }
+  let vaccHtml = '';
+  if (p.age >= 12 && (!p.vaccinated.hepatitis || !p.vaccinated.hiv)) {
+    const opts = [];
+    if (!p.vaccinated.hepatitis) opts.push(`<button class="btn-mini" onclick="vaccinate('hepatitis')">💉 Вакцина от гепатита (500$)</button>`);
+    if (!p.vaccinated.hiv) opts.push(`<button class="btn-mini" onclick="vaccinate('hiv')">💉 Вакцина от ВИЧ (1500$)</button>`);
+    vaccHtml = `<div style="margin-bottom:12px;">${opts.join('')}</div>`;
+  }
+  document.getElementById('life-stats').innerHTML = `<span class="year-badge">Возраст: ${p.age} лет</span><div class="stats-grid"><div class="stat-card"><div class="stat-label">❤️ Здоровье</div><div class="stat-value">${p.health}/${p.maxHealth}</div><div class="bar"><div class="bar-fill bar-health" style="width:${(p.health/p.maxHealth)*100}%"></div></div></div><div class="stat-card"><div class="stat-label">😊 Счастье</div><div class="stat-value">${p.happiness}/100</div><div class="bar"><div class="bar-fill bar-happy" style="width:${p.happiness}%"></div></div></div><div class="stat-card"><div class="stat-label">💰 Деньги</div><div class="stat-value">${p.money}$</div></div>${p.job !== "нет" ? `<div class="stat-card"><div class="stat-label">💼 Работа</div><div class="stat-value" style="font-size:0.85rem;">${p.job}</div></div>` : ''}${p.education !== "нет" ? `<div class="stat-card"><div class="stat-label">🎓 Образование</div><div class="stat-value" style="font-size:0.85rem;">${p.education}</div></div>` : ''}${p.hasFamily ? `<div class="stat-card"><div class="stat-label">👨‍👩‍👧 Семья</div><div class="stat-value" style="font-size:0.85rem;">${p.children} дет.</div></div>` : ''}${diseaseHtml}</div>${vaccHtml}`;
+  const logEl = document.getElementById('life-log');
+  logEl.innerHTML = logEntries.slice(-15).map(e => `<div class="log-entry log-${e.type}">${e.text}</div>`).join('');
+  logEl.scrollTop = logEl.scrollHeight;
+  renderChoices();
+}
+
+function renderChoices() {
+  const box = document.getElementById('choices'), p = player;
+  box.innerHTML = '';
+  if (p.age < 3) box.innerHTML = `<button class="btn-choice" onclick="advanceYear('baby')">👶 Прожить год младенцем</button>`;
+  else if (p.age < 7) box.innerHTML = `<button class="btn-choice" onclick="advanceYear('child')">🧸 Прожить год ребёнком</button>`;
+  else if (p.age < 18) box.innerHTML = `<button class="btn-choice" onclick="advanceYear('school')">📚 Прожить учебный год</button>`;
+  else if (p.age >= 18 && p.age < 65) {
+    if (p.job === "нет" && !p.jobChoiceMade) { box.innerHTML += `<button class="btn-choice" onclick="tryGetJob()">💼 Попытаться найти работу</button><button class="btn-choice" onclick="advanceYear('adult')">🚶 Прожить год без работы</button>`; }
+    else { box.innerHTML += `<button class="btn-choice" onclick="advanceYear('adult')">📅 Прожить следующий год</button>`; if (!p.hasFamily && p.age >= 20 && p.age <= 45) box.innerHTML += `<button class="btn-choice" onclick="tryFamily()">💍 Попытаться создать семью</button>`; }
+  } else box.innerHTML = `<button class="btn-choice" onclick="advanceYear('elder')">👴 Прожить год на пенсии</button>`;
+}
+
+function advanceYear(stage) {
+  if (!player.alive) return;
+  switch (stage) { case 'baby': babyYear(); break; case 'child': childYear(); break; case 'school': schoolYear(); break; case 'adult': adultYear(); break; case 'elder': elderYear(); break; }
+  clampStats(); player.age++;
+  if (!checkAlive()) { renderLifeScreen(); setTimeout(showDeathScreen, 500); return; }
+  renderLifeScreen();
+}
+
+function babyYear() { addLog("Младенец", pick(["Вы научились ползать","Вы улыбнулись родителям","Вам купили игрушку","Вы научились ходить"]), 'neutral'); if (chance(25)) rollDisease(10); tickDiseases(); }
+function childYear() { if (chance(60)) { addLog("Школа", "Вы узнали много нового", "good"); player.intellect = clamp(player.intellect + 1, 1, 10); } if (chance(20)) { addLog("Друзья", "Вы подружились с соседом", "good"); player.happiness = clamp(player.happiness + 5, 0, 100); } if (chance(20)) rollDisease(5); tickDiseases(); }
+function schoolYear() {
+  const roll = rnd(0, 100);
+  if (roll < 30) { addLog("Учёба", "Вы отлично учились", "good"); player.intellect = clamp(player.intellect + 1, 1, 10); }
+  else if (roll < 50) { addLog("Хобби", "Вы увлеклись хобби", "good"); player.happiness = clamp(player.happiness + 3, 0, 100); }
+  else if (roll < 70) { addLog("Друзья", "Вы завели друзей", "good"); player.charisma = clamp(player.charisma + 1, 1, 10); }
+  else if (roll < 85) { addLog("Спорт", "Вы стали сильнее", "good"); player.strength = clamp(player.strength + 1, 1, 10); }
+  else addLog("Прогул", "Вы прогуляли школу", "neutral");
+  if (player.age === 17) { if (player.intellect >= 7 && chance(60 + player.intellect * 3)) { player.education = "высшее"; addLog("Школа", "🎓 Вы поступили в университет!", "gold"); } else { player.education = "среднее"; addLog("Школа", "Вы закончили школу", "neutral"); } }
+  if (chance(15)) rollDisease(5); tickDiseases(); randomEvent();
+}
+function adultYear() {
+  if (player.job !== "нет") { const sal = SALARY[player.job] || [500, 1500], salary = rnd(sal[0], sal[1]); player.money += salary; addLog("Работа", `+${salary}$ (${player.job})`, "good"); const exp = Math.min(rnd(50, 300), player.money); player.money -= exp; if (exp > 0) addLog("Траты", `-${exp}$`, "bad"); }
+  if (!player.hasFamily && player.age >= 16 && player.age <= 45 && chance(8)) rollSTD();
+  if (chance(20)) rollDisease(0); tickDiseases(); randomEvent();
+  if (player.hasFamily && player.children < 3 && chance(8)) { player.children++; player.happiness = clamp(player.happiness + 10, 0, 100); addLog("Семья", `👶 Родился ребёнок! Детей: ${player.children}`, "gold"); }
+  if (player.age === 64) addLog("Пенсия", "Скоро на пенсию", "info");
+}
+function elderYear() { const pension = 200 + player.intellect * 20; player.money += pension; addLog("Пенсия", `+${pension}$`, "good"); if (chance(40)) rollDisease(10); tickDiseases(); if (chance(30)) { addLog("Старость", pick(["Прогулка в парке","Встреча с друзьями","Чтение книг","Игры с внуками"]), "neutral"); player.happiness = clamp(player.happiness + 2, 0, 100); } }
+
+function tickDiseases() {
+  if (!player.diseases) player.diseases = [];
+  for (let i = player.diseases.length - 1; i >= 0; i--) {
+    const d = player.diseases[i], def = DISEASES[d.id];
+    if (!def) { player.diseases.splice(i, 1); continue; }
+    player.health -= def.hp;
+    if (def.chronic && chance(50)) { player.health -= 1; addLog("Болезнь", `${def.icon} ${def.chronicText || def.name}`, 'bad'); }
+    if (def.fatal > 0 && chance(def.fatal)) { player.health = 0; addLog("Смерть", `${def.icon} ${def.name} оказалась смертельной...`, 'bad'); return; }
+    if (d.id === 'hiv' && chance(15)) { player.diseases.splice(i, 1); addLog("Болезнь", "🎗️ ВИЧ перешёл в СПИД!", 'bad'); infect('aids'); }
+  }
+}
+function infect(id) { if (!player.diseases) player.diseases = []; if (player.diseases.some(d => d.id === id)) return; const def = DISEASES[id]; if (!def) return; player.diseases.push({ id }); addLog("Заболевание", `${def.icon} Вы заболели: ${def.name}`, 'bad'); player.happiness = clamp(player.happiness - def.happiness, 0, 100); }
+function rollDisease(boost = 0) {
+  const age = player.age;
+  const pool = Object.entries(DISEASES).filter(([id, d]) => age >= d.ageMin && age <= d.ageMax && d.weight > 0 && !d.std && !player.diseases.some(x => x.id === id) && id !== 'aids');
+  if (!pool.length) return;
+  const total = pool.reduce((s, [, d]) => s + d.weight, 0); let r = Math.random() * (total + boost);
+  for (const [id, d] of pool) { r -= d.weight; if (r <= 0) { infect(id); return; } }
+}
+function rollSTD() {
+  const cand = [];
+  if (!player.vaccinated.hepatitis) cand.push({ id: 'hepatitis', w: 5 });
+  if (!player.vaccinated.hiv) cand.push({ id: 'hiv', w: 2 });
+  cand.push({ id: 'chlamydia', w: 15 }, { id: 'gonorrhea', w: 12 }, { id: 'syphilis', w: 8 });
+  const total = cand.reduce((s, c) => s + c.w, 0); let r = Math.random() * total;
+  for (const c of cand) { r -= c.w; if (r <= 0) { if (!player.diseases.some(d => d.id === c.id)) infect(c.id); return; } }
+}
+function cureOne(index) { const d = player.diseases[index]; if (!d) return; const def = DISEASES[d.id]; if (player.money < def.cure) return; player.money -= def.cure; player.diseases.splice(index, 1); player.health = clamp(player.health + Math.max(1, Math.floor(def.hp / 2)), 0, player.maxHealth); addLog("Лечение", `💊 Вылечен ${def.name} (-${def.cure}$)`, 'good'); renderLifeScreen(); }
+function vaccinate(type) { const prices = { hepatitis: 500, hiv: 1500 }, names = { hepatitis: "гепатита", hiv: "ВИЧ" }; if (player.money < prices[type]) { addLog("Вакцинация", "❌ Недостаточно денег", 'bad'); renderLifeScreen(); return; } player.money -= prices[type]; player.vaccinated[type] = true; addLog("Вакцинация", `💉 Вакцина от ${names[type]}`, 'good'); renderLifeScreen(); }
+
+function tryGetJob() { const pool = player.education === "высшее" ? JOBS_HIGH : JOBS_LOW; if (chance(40 + player.intellect * 4 + player.charisma * 2)) { player.job = pick(pool); addLog("Работа", `💼 Вы устроились: ${player.job}`, "gold"); } else addLog("Работа", "❌ Не смогли найти работу", "bad"); player.jobChoiceMade = true; renderLifeScreen(); }
+function tryFamily() { if (player.charisma >= 5 && player.money >= 1000 && chance(50)) { player.hasFamily = true; player.happiness = clamp(player.happiness + 15, 0, 100); addLog("Любовь", "💍 Вы создали семью!", "gold"); } else addLog("Любовь", "💔 Не удалось найти пару", "bad"); renderLifeScreen(); }
+
+function randomEvent() {
+  const roll = rnd(0, 100), lb = player.luck;
+  if (roll < 5 + lb) { const e = pick([{t:"🍀 Нашли кошелёк",m:[50,500],h:5},{t:"🎁 Подарок",m:[0,200],h:4},{t:"🎉 Выиграли в лотерею",m:[100,1000],h:8}]); const money = rnd(e.m[0], e.m[1]); player.money += money; player.happiness = clamp(player.happiness + e.h, 0, 100); addLog("Событие", `${e.t} (+${money}$)`, "good"); }
+  else if (roll > 95 - lb) { const e = pick([{t:"💔 Мошенники",m:[50,300],hp:0,h:5},{t:"🤕 Авария",m:[0,100],hp:1,h:5},{t:"📉 Потеря денег",m:[50,300],hp:0,h:2}]); const money = Math.min(rnd(e.m[0], e.m[1]), player.money); player.money -= money; player.health -= e.hp; player.happiness = clamp(player.happiness - e.h, 0, 100); addLog("Событие", `${e.t} (-${money}$)`, 'bad'); }
+}
+
+function clampStats() { player.health = clamp(player.health, 0, player.maxHealth); player.happiness = clamp(player.happiness, 0, 100); player.money = Math.max(0, player.money); player.intellect = clamp(player.intellect, 1, 10); player.strength = clamp(player.strength, 1, 10); player.charisma = clamp(player.charisma, 1, 10); }
+function checkAlive() { if (player.health <= 0) { player.alive = false; return false; } if (player.age > 60) { const dc = (player.age - 60) * 0.015 * (player.maxHealth - player.health + 1) / 5; if (Math.random() < dc) { player.alive = false; return false; } } return true; }
+
+function showDeathScreen() {
+  const p = player;
+  document.getElementById('death-title').textContent = `${p.name} прожил(а) ${p.age} лет`;
+  document.getElementById('death-results').innerHTML = [["🌍 Страна", p.country.name],["🎂 Лет", p.age],["🎓 Образование", p.education],["💼 Работа", p.job],["💍 Семья", p.hasFamily ? "да" : "нет"],["👶 Детей", p.children],["💰 Деньги", p.money + "$"],["😊 Счастье", p.happiness + "/100"],["🦠 Болезней", p.diseases.length]].map(([k, v]) => `<div class="result-row"><span>${k}</span><span>${v}</span></div>`).join('');
+  const score = Math.max(0, p.happiness + Math.floor(p.money / 100) + p.children * 10 + (p.hasFamily ? 20 : 0) + p.intellect * 5 - p.diseases.length * 15);
+  document.getElementById('death-score').textContent = score;
+  document.getElementById('death-epitaph').textContent = score > 220 ? "🏆 Легендарная жизнь!" : score > 170 ? "🌟 Отличная жизнь!" : score > 120 ? "👍 Хорошая жизнь." : score > 70 ? "😐 Обычная жизнь." : "😢 Тяжёлая жизнь.";
+  showScreen('screen-death');
+}
+
+function showGuide() {
+  const active = document.querySelector('.screen.active'); if (active) lastScreenBeforeGuide = active.id;
+  const groups = { "Простые": ["cold","flu","foodPoison","angina"], "Средние": ["pneumonia","fracture","gastritis","appendicitis"], "ЗППП": ["chlamydia","gonorrhea","syphilis","hepatitis","hiv","aids"], "Серьёзные": ["heartAttack","stroke","cancer","diabetes","covid"], "Старческие": ["arthritis","dementia","cataract"] };
+  let html = `<p class="subtitle" style="text-align:left;margin-bottom:14px;">💊 — цена лечения, ❤️ — потеря HP/год, ☠️ — шанс смерти.</p>`;
+  for (const [g, ids] of Object.entries(groups)) { html += `<div class="section-title">${g}</div>`; for (const id of ids) { const d = DISEASES[id]; if (!d) continue; html += `<div class="guide-item"><div style="flex:1;min-width:180px;"><div class="gname">${d.icon} ${d.name} ${d.std ? '<span class="tag tag-std">ЗППП</span>' : ''} ${d.chronic ? '<span class="tag tag-chronic">хрон.</span>' : ''} ${d.fatal > 0 ? `<span class="tag tag-fatal">☠️ ${d.fatal}%</span>` : ''}</div><div style="color:var(--muted);font-size:0.75rem;margin-top:3px;">${d.desc}</div><div style="color:var(--muted);font-size:0.72rem;margin-top:2px;">❤️ -${d.hp}/год · 🎂 ${d.ageMin}-${d.ageMax} лет</div></div><div class="gprice">${d.cure}$</div></div>`; } }
+  document.getElementById('guide-content').innerHTML = html; showScreen('screen-guide');
+}
+function backFromGuide() { if (player && player.alive) showScreen('screen-life'); else showScreen(lastScreenBeforeGuide || 'screen-start'); }
+</script>
+</body>
+</html>
